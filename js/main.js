@@ -3,29 +3,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.querySelector(".menu-toggle");
   const nav = document.querySelector(".main-nav");
 
-  // Reading progress and compact navigation state.
   const progress = document.createElement("div");
   progress.className = "scroll-progress";
   progress.setAttribute("aria-hidden", "true");
   document.body.appendChild(progress);
 
-  let ticking = false;
-  const updateScrollUI = () => {
-    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-    const ratio = maxScroll > 0 ? window.scrollY / maxScroll : 0;
-    progress.style.width = (ratio * 100) + "%";
-    if (header) header.classList.toggle("is-scrolled", window.scrollY > 24);
-    ticking = false;
+  let scrollQueued = false;
+  const updateScroll = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (max > 0 ? window.scrollY / max * 100 : 0) + "%";
+    if (header) header.classList.toggle("is-scrolled", window.scrollY > 18);
+    scrollQueued = false;
   };
   window.addEventListener("scroll", () => {
-    if (!ticking) {
-      window.requestAnimationFrame(updateScrollUI);
-      ticking = true;
+    if (!scrollQueued) {
+      requestAnimationFrame(updateScroll);
+      scrollQueued = true;
     }
   }, { passive: true });
-  updateScrollUI();
+  updateScroll();
 
-  // Accessible responsive navigation.
   const closeMenu = () => {
     if (!toggle || !nav) return;
     nav.classList.remove("open");
@@ -34,9 +31,9 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   if (toggle && nav) {
     toggle.addEventListener("click", () => {
-      const opened = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", String(opened));
-      toggle.setAttribute("aria-label", opened ? "Закрыть меню" : "Открыть меню");
+      const open = nav.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
     });
     nav.querySelectorAll("a").forEach(link => link.addEventListener("click", closeMenu));
     document.addEventListener("click", event => {
@@ -47,7 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Reveal content progressively, without hiding it when JS is unavailable.
   const revealItems = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(entries => {
@@ -57,84 +53,64 @@ document.addEventListener("DOMContentLoaded", () => {
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
+    }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
     revealItems.forEach(item => observer.observe(item));
   } else {
     revealItems.forEach(item => item.classList.add("visible"));
   }
 
-  // Full-screen gallery viewer with keyboard navigation.
-  const galleryItems = Array.from(document.querySelectorAll(".gallery-item"));
-  if (!galleryItems.length) return;
-
-  const lightbox = document.querySelector(".lightbox") || document.createElement("div");
-  if (!lightbox.parentNode) {
-    lightbox.className = "lightbox";
-    lightbox.setAttribute("aria-hidden", "true");
-    document.body.appendChild(lightbox);
-  }
-
-  let image = lightbox.querySelector("img");
-  if (!image) {
-    image = document.createElement("img");
-    image.alt = "";
-    lightbox.appendChild(image);
-  }
-  let caption = lightbox.querySelector(".lightbox-caption");
-  if (!caption) {
-    caption = document.createElement("div");
-    caption.className = "lightbox-caption";
-    lightbox.appendChild(caption);
-  }
-  let close = lightbox.querySelector(".lightbox-close");
-  if (!close) {
-    close = document.createElement("button");
-    close.className = "lightbox-close";
-    close.type = "button";
-    close.setAttribute("aria-label", "Закрыть просмотр");
-    close.textContent = "×";
-    lightbox.appendChild(close);
-  }
-
-  let activeIndex = -1;
+  const items = Array.from(document.querySelectorAll(".gallery-item"));
+  const lightbox = document.querySelector(".lightbox");
+  if (!items.length || !lightbox) return;
+  const image = lightbox.querySelector("img");
+  const caption = lightbox.querySelector(".lightbox-caption");
+  const close = lightbox.querySelector(".lightbox-close");
+  const previous = lightbox.querySelector(".lightbox-prev");
+  const next = lightbox.querySelector(".lightbox-next");
+  let active = -1;
   let previousFocus = null;
-  const showImage = index => {
-    activeIndex = (index + galleryItems.length) % galleryItems.length;
-    const item = galleryItems[activeIndex];
+
+  const imageUrl = item => {
     const match = item.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/);
-    if (!match) return;
-    image.src = match[1];
+    return match ? match[1] : "";
+  };
+  const show = index => {
+    active = (index + items.length) % items.length;
+    const item = items[active];
+    image.src = imageUrl(item);
     image.alt = item.dataset.caption || "Фотография Йошкар-Олы";
     caption.textContent = item.dataset.caption || "Йошкар-Ола";
+  };
+  const open = index => {
+    previousFocus = document.activeElement;
+    show(index);
     lightbox.classList.add("open");
     lightbox.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    close.focus();
   };
   const hide = () => {
     lightbox.classList.remove("open");
     lightbox.setAttribute("aria-hidden", "true");
     image.removeAttribute("src");
     document.body.style.overflow = "";
-    activeIndex = -1;
-    if (previousFocus) previousFocus.focus();
+    active = -1;
+    if (previousFocus && previousFocus.focus) previousFocus.focus();
   };
-
-  galleryItems.forEach((item, index) => {
+  items.forEach((item, index) => {
     item.setAttribute("aria-label", "Открыть фотографию: " + (item.dataset.caption || "Йошкар-Ола"));
-    item.addEventListener("click", () => {
-      previousFocus = item;
-      showImage(index);
-      close.focus();
-    });
+    item.addEventListener("click", () => open(index));
   });
   close.addEventListener("click", hide);
+  previous.addEventListener("click", () => show(active - 1));
+  next.addEventListener("click", () => show(active + 1));
   lightbox.addEventListener("click", event => {
     if (event.target === lightbox) hide();
   });
   document.addEventListener("keydown", event => {
     if (!lightbox.classList.contains("open")) return;
     if (event.key === "Escape") hide();
-    if (event.key === "ArrowRight") showImage(activeIndex + 1);
-    if (event.key === "ArrowLeft") showImage(activeIndex - 1);
+    if (event.key === "ArrowRight") show(active + 1);
+    if (event.key === "ArrowLeft") show(active - 1);
   });
 });
