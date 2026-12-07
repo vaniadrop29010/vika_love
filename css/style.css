@@ -297,3 +297,10 @@ html{scroll-padding-top:72px}.site-header,.site-header.is-scrolled{height:72px;p
 }
 @media(max-width:390px){.home-hero h1{font-size:47px}.hero-buttons{align-items:flex-start;flex-direction:column}.chapter-card{min-height:225px}.chapter-bottom strong{font-size:18px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
+
+/* Rebalanced action placement */
+.hero-buttons{display:grid;grid-template-columns:max-content;justify-items:start;gap:17px;margin-top:38px}
+.hero-buttons .button-dark{min-width:218px}
+.hero-buttons .underlink{margin-left:7px}
+.header-cta{margin-left:auto}
+@media(max-width:760px){.hero-buttons{grid-template-columns:max-content;gap:16px}.hero-buttons .button-dark{min-width:210px}}
